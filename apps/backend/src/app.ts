@@ -5,6 +5,8 @@ import helmet from "helmet";
 import { env } from "./config/env.js";
 import healthRoutes from "./modules/health/health.routes.js";
 
+const API_PREFIX = "/api/v1";
+
 const app = express();
 
 app.use(helmet());
@@ -18,6 +20,6 @@ app.use(
 
 app.use(express.json());
 
-app.use("/api/v1/health", healthRoutes);
+app.use(`${API_PREFIX}/health`, healthRoutes);
 
 export default app;

@@ -1,9 +1,9 @@
-import type { Request, Response } from "express";
+import { RequestHandler } from "express";
 
-export function getHealth(_req: Request, res: Response) {
+export const getHealth: RequestHandler = (_req, res) => {
   res.status(200).json({
     success: true,
     message: "DevOpsHub API is running",
     timestamp: new Date().toISOString(),
   });
-}
+};

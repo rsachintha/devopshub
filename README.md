@@ -1,6 +1,6 @@
-# OpsCore
+# DevOpsHub
 
-OpsCore is a website operations platform designed for web development agencies.
+DevOpsHub is a website operations platform designed for web development agencies.
 
 It provides a centralised workspace to manage client websites, monitor website availability, track incidents, and view GitHub deployment activity.
 

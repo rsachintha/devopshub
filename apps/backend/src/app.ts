@@ -4,6 +4,8 @@ import helmet from "helmet";
 
 import { env } from "./config/env.js";
 import healthRoutes from "./modules/health/health.routes.js";
+import authRoutes from "./modules/auth/auth.routes.js";
+import cookieParser from "cookie-parser";
 
 const API_PREFIX = "/api/v1";
 
@@ -20,6 +22,11 @@ app.use(
 
 app.use(express.json());
 
+app.use(cookieParser());
+
 app.use(`${API_PREFIX}/health`, healthRoutes);
+
+// Auth routes
+app.use(`${API_PREFIX}/auth`, authRoutes);
 
 export default app;

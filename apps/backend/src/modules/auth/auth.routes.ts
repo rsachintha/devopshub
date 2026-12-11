@@ -7,6 +7,7 @@ import {
   registerController,
   resetPasswordController,
 } from "./auth.controller.js";
+
 import {
   authenticate,
   forgotPasswordLimiter,
@@ -17,9 +18,9 @@ import {
 const router = Router();
 
 router.post("/register", registerController);
-router.post("/login", loginController);
+router.post("/login", loginLimiter, loginController);
+router.post("/logout", logoutController);
 router.get("/me", authenticate, meController);
-router.get("/logout", loginLimiter, logoutController);
 router.post(
   "/forgot-password",
   forgotPasswordLimiter,

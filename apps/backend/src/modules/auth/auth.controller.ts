@@ -12,6 +12,7 @@ import {
   resetPasswordSchema,
 } from "./auth.validation.js";
 import { deleteSession } from "./session.service.js";
+import { createCsrfToken } from "./csrf.service.js";
 
 export const registerController = async (
   req: Request,
@@ -96,7 +97,7 @@ export const logoutController = async (req: Request, res: Response) => {
   const sessionToken = req.cookies?.session_token;
 
   if (sessionToken && typeof sessionToken === "string") {
-    deleteSession(sessionToken);
+    await deleteSession(sessionToken);
   }
 
   res.clearCookie("session_token", {
@@ -134,10 +135,32 @@ export const resetPasswordController = async (req: Request, res: Response) => {
       success: false,
       message: "Invalid or expired password reset token.",
     });
+    return;
   }
 
   res.status(200).json({
     success: true,
     message: "Password has been reset successfully.",
+  });
+};
+
+export const csrfController = async (req: Request, res: Response) => {
+  const sessionToken = req.cookies?.session_token;
+
+  if (!sessionToken || typeof sessionToken !== "string") {
+    res.status(401).json({
+      success: false,
+      message: "Authentication required.",
+    });
+    return;
+  }
+
+  const csrfToken = createCsrfToken(sessionToken);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      csrfToken,
+    },
   });
 };

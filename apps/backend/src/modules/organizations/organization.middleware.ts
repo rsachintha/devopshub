@@ -11,14 +11,15 @@ export const requireOrganization = async (
   next: NextFunction,
 ) => {
   try {
-    const organizationId = req.header("X-Organization-Id");
+    const organizationId =
+      req.params.organizationId || req.header("X-Organization-Id");
 
     const parsedOrganizationId = organizationIdSchema.safeParse(organizationId);
 
     if (!parsedOrganizationId.success) {
       res.status(400).json({
         success: false,
-        message: "A valid X-Organization-Id header is required.",
+        message: "A valid organization ID is required.",
       });
       return;
     }

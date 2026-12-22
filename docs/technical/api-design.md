@@ -141,11 +141,9 @@ Request:
 
 ```json
 {
-  "firstName": "Sachintha",
-  "lastName": "Rashmika",
+  "name": "Sachintha Rashmika",
   "email": "user@example.com",
-  "password": "SecurePassword123",
-  "organizationName": "Example Agency"
+  "password": "SecurePassword123"
 }
 ```
 
@@ -155,24 +153,27 @@ Expected behaviour:
 2. Check whether the email already exists.
 3. Hash the password using Argon2id.
 4. Create the user.
-5. Create the initial organisation.
+5. Create the initial organisation using the registered user's name (currently `${name}'s Agency`).
 6. Create an OWNER membership for that user.
-7. Create an authenticated session.
+7. Create an authenticated session and set the session cookie.
 
 Response: `201 Created`
 
 ```json
 {
+  "success": true,
   "data": {
     "user": {
       "id": "user-uuid",
-      "firstName": "Sachintha",
-      "lastName": "Rashmika",
+      "name": "Sachintha Rashmika",
       "email": "user@example.com"
     },
     "organization": {
       "id": "organization-uuid",
-      "name": "Example Agency",
+      "name": "Sachintha Rashmika's Agency"
+    },
+    "membership": {
+      "id": "membership-uuid",
       "role": "OWNER"
     }
   }
@@ -198,20 +199,13 @@ Response: `200 OK`
 
 ```json
 {
+  "success": true,
   "data": {
     "user": {
       "id": "user-uuid",
-      "firstName": "Sachintha",
-      "lastName": "Rashmika",
+      "name": "Sachintha Rashmika",
       "email": "user@example.com"
-    },
-    "organizations": [
-      {
-        "id": "organization-uuid",
-        "name": "Example Agency",
-        "role": "OWNER"
-      }
-    ]
+    }
   }
 }
 ```
@@ -220,9 +214,9 @@ Response: `200 OK`
 
 **GET** `/auth/me`
 
-Returns the authenticated user's profile and organisation memberships.
+Returns the authenticated user's profile.
 
-This endpoint will be used when the frontend needs to restore the user's authenticated application state.
+This endpoint is used when the frontend needs to restore the user's authenticated application state. Organisation memberships are retrieved separately through `GET /organizations`.
 
 ### 5.4 Logout
 
@@ -246,16 +240,21 @@ An organisation represents an agency workspace.
 
 A user can belong to multiple organisations through the Memberships table.
 
-The active organisation will be selected by the frontend and sent through the `X-Organization-Id` request header for organisation-scoped endpoints.
+The active organisation will be selected by the frontend after retrieving the user's organisations. For organisation-scoped resource endpoints, the frontend sends the active organisation through the `X-Organization-Id` request header.
 
-| Method | Endpoint                                         | Description                               |
-| ------ | ------------------------------------------------ | ----------------------------------------- |
-| GET    | `/organizations`                                 | List organisations accessible to the user |
-| GET    | `/organizations/:organizationId`                 | Get organisation details                  |
-| PATCH  | `/organizations/:organizationId`                 | Update organisation details               |
-| GET    | `/organizations/:organizationId/members`         | List organisation members                 |
-| PATCH  | `/organizations/:organizationId/members/:userId` | Update a member's role                    |
-| DELETE | `/organizations/:organizationId/members/:userId` | Remove a member                           |
+The organisation management endpoints that include `:organizationId` in the URL use that route parameter as the requested organisation context. Both approaches must validate the authenticated user's membership before accessing organisation data.
+
+`GET /organizations/current` uses the `X-Organization-Id` header to retrieve the selected organisation.
+
+| Method | Endpoint                                         | Description                                               |
+| ------ | ------------------------------------------------ | --------------------------------------------------------- |
+| GET    | `/organizations`                                 | List organisations accessible to the user                 |
+| GET    | `/organizations/current`                         | Get the organisation selected through `X-Organization-Id` |
+| GET    | `/organizations/:organizationId`                 | Get organisation details                                  |
+| PATCH  | `/organizations/:organizationId`                 | Update organisation details                               |
+| GET    | `/organizations/:organizationId/members`         | List organisation members                                 |
+| PATCH  | `/organizations/:organizationId/members/:userId` | Update a member's role                                    |
+| DELETE | `/organizations/:organizationId/members/:userId` | Remove a member                                           |
 
 ### Organisation context
 
@@ -271,6 +270,29 @@ The backend must verify that the authenticated user belongs to the requested org
 The header is only a requested organisation context, not proof of access.
 
 The backend must never trust an organisation ID without checking membership.
+
+### Organisation endpoint behaviour
+
+`GET /organizations` returns only organisations associated with the authenticated user through their memberships. Each item includes the organisation ID, name and the user's role.
+
+Example response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "organizations": [
+      {
+        "id": "organization-uuid",
+        "name": "Example Agency",
+        "role": "OWNER"
+      }
+    ]
+  }
+}
+```
+
+The member-management endpoints enforce role permissions on the backend. The organisation must always retain at least one OWNER. A user cannot remove their own membership through the member-removal endpoint.
 
 ### Invitations
 
@@ -304,8 +326,7 @@ Request:
 ```json
 {
   "name": "ABC Company",
-  "email": "contact@abc.com",
-  "description": "Business website client"
+  "contactEmail": "contact@abc.com"
 }
 ```
 
@@ -347,8 +368,7 @@ Request:
 {
   "clientId": "client-uuid",
   "name": "ABC Main Website",
-  "url": "https://www.abc.com",
-  "description": "Main company website"
+  "primaryUrl": "https://www.abc.com"
 }
 ```
 
@@ -400,7 +420,6 @@ The environment type will use an enum:
 ```text
 PRODUCTION
 STAGING
-DEVELOPMENT
 ```
 
 Each environment belongs to a website.
@@ -433,7 +452,7 @@ Request:
 
 The MVP defaults are:
 
-- HTTP GET request. 
+- HTTP GET request.
 - 5-minute monitoring interval.
 - 10-second timeout.
 - HTTP 200–399 considered successful.
@@ -684,12 +703,13 @@ Only supported filters should be implemented for each endpoint.
 
 ## 16. Standard Response Structure
 
-Successful responses will use a consistent structure.
+Successful responses use a consistent structure. The currently implemented controllers include a boolean `success` property.
 
 ### Success
 
 ```json
 {
+  "success": true,
   "data": {
     "id": "resource-uuid",
     "name": "Example"
@@ -711,20 +731,19 @@ For list endpoints:
 
 ### Error
 
+The currently implemented controllers return `success: false` and a message. Validation endpoints may also include field-level errors.
+
 ```json
 {
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "The supplied data is invalid.",
-    "details": [
-      {
-        "field": "email",
-        "message": "A valid email address is required."
-      }
-    ]
+  "success": false,
+  "message": "The supplied data is invalid.",
+  "errors": {
+    "email": ["A valid email address is required."]
   }
 }
 ```
+
+A shared error envelope and error-code convention can be standardised as part of the API-wide error-handling implementation.
 
 Sensitive internal information, stack traces and database errors must never be returned to clients.
 
@@ -766,7 +785,7 @@ The following security rules apply to all relevant API endpoints:
 
 ## 19. Organisation Roles and Permissions
 
-The initial organisation roles will be:
+The initial organisation roles are:
 
 | Role   | Permissions                                                       |
 | ------ | ----------------------------------------------------------------- |
@@ -776,7 +795,15 @@ The initial organisation roles will be:
 
 The backend must enforce permissions. Hiding buttons in the frontend is not sufficient security.
 
-The exact permissions for individual actions will be finalised during authentication and authorization design.
+The backend enforces role permissions for organisation management actions. The implemented member-management rules are:
+
+- OWNER can manage member roles, subject to the last-owner safeguard.
+- ADMIN can promote MEMBER to ADMIN and demote ADMIN to MEMBER, but cannot assign or remove OWNER privileges or modify another ADMIN's role.
+- OWNER can remove other members, but cannot remove the last OWNER.
+- ADMIN can remove MEMBER accounts only.
+- A member cannot remove their own membership through the member-removal endpoint.
+
+Permissions for other modules must be defined as those modules are implemented.
 
 ## 20. API Development Priorities
 
@@ -785,7 +812,7 @@ The API will be implemented incrementally.
 | Priority | Module             | Main functionality                             |
 | -------- | ------------------ | ---------------------------------------------- |
 | 1        | Authentication     | Register, login, logout, current user          |
-| 2        | Organisations      | Organisation context and memberships           |
+| 2        | Organisations      | Organisation details, context and memberships  |
 | 3        | Clients            | Client management                              |
 | 4        | Websites           | Website management                             |
 | 5        | Environments       | Production and staging management              |
@@ -806,3 +833,26 @@ The API will provide functionality for authentication, organisations, clients, w
 All organisation-owned data will be protected through membership validation and tenant-scoped database queries.
 
 This API design provides the contract required to begin implementing the backend and connecting the Next.js frontend.
+
+## 22. Version 1.1 implementation notes
+
+This version records the API contract against the current backend implementation and Prisma schema.
+
+Implemented organisation endpoints:
+
+- `GET /organizations`
+- `GET /organizations/current`
+- `GET /organizations/:organizationId`
+- `PATCH /organizations/:organizationId`
+- `GET /organizations/:organizationId/members`
+- `PATCH /organizations/:organizationId/members/:userId`
+- `DELETE /organizations/:organizationId/members/:userId`
+
+The following implementation details should remain consistent as additional modules are developed:
+
+- The current user model uses a single `name` field rather than separate `firstName` and `lastName` fields.
+- Client records currently use `contactEmail`; the Prisma Client model does not currently define a `description` field.
+- Website records currently use `primaryUrl`; the Prisma Website model does not currently define a `description` field.
+- Environment types in the MVP are `PRODUCTION` and `STAGING`.
+- Organisation-scoped database queries must validate both organisation membership and the ownership relationship between related records.
+- Last-owner protection must remain safe under concurrent requests before production release.
